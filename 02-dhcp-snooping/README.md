@@ -58,9 +58,11 @@ ip dhcp pool LAN_User
  default-router 192.168.1.1
  dns-server 1.1.1.1
 ```
+
 ![DHCP Server Configuration](images/02-dhcp-server-config.png)
 
 *Hình 2. Cấu hình DHCP Pool trên Cisco C7200 Router.*
+
 Kiểm tra trên VPCS:
 
 ```bash
@@ -69,9 +71,11 @@ show ip
 ```
 
 **Kết quả:** Client nhận địa chỉ IP hợp lệ từ DHCP Server, với Default Gateway là `192.168.1.1`.
+
 ![Initial DHCP Assignment](images/03-client-before-attack.png)
 
 *Hình 3. Client nhận địa chỉ IP từ DHCP Server hợp lệ trước khi mô phỏng tấn công.*
+
 ### Giai đoạn 2: Mô phỏng tấn công Rogue DHCP Server
 
 Sử dụng Ettercap trên Kali Linux để tạo DHCP Server giả mạo.
@@ -79,8 +83,11 @@ Sử dụng Ettercap trên Kali Linux để tạo DHCP Server giả mạo.
 ```bash
 ettercap -T -q -M dhcp:192.168.1.60-99/255.255.255.0/8.8.8.8
 ```
+
 ![Ettercap Rogue DHCP](images/04-ettercap-rogue-dhcp.png)
+
 *Hình 4. Khởi chạy Ettercap để giả lập Rogue DHCP Server trên Kali Linux.*
+
 Kịch bản giả lập:
 - Kali Linux đóng vai trò DHCP Server trái phép.
 - Phát địa chỉ IP trong dải `192.168.1.60–99`.
@@ -88,9 +95,11 @@ Kịch bản giả lập:
 - Cạnh tranh phản hồi DHCP với Server hợp lệ.
 
 **Kết quả khi chưa triển khai DHCP Snooping:**
+
 ![Rogue DHCP Attack](images/05-rogue-dhcp-success.png)
 
 *Hình 5. Client nhận cấu hình Gateway giả mạo từ Rogue DHCP Server.*
+
 Client có thể nhận DHCP Offer từ Rogue DHCP Server và sử dụng thông tin Gateway giả mạo `192.168.1.3`.
 
 Điều này tạo điều kiện cho kẻ tấn công thực hiện các kỹ thuật Man-in-the-Middle (MitM), chuyển hướng hoặc giám sát lưu lượng mạng.
@@ -121,9 +130,11 @@ ip dhcp snooping
 no ip dhcp snooping information option
 ip dhcp snooping vlan 1
 ```
+
 ![DHCP Snooping Configuration](images/06-dhcp-snooping-config.png)
 
 *Hình 6. Cấu hình DHCP Snooping và thiết lập Trusted/Untrusted Ports trên Switch R7.*
+
 **Nguyên tắc bảo mật:**
 
 | Cổng Switch | Thiết bị kết nối | DHCP Snooping |
@@ -141,9 +152,11 @@ Switch chỉ cho phép các gói DHCP Server phản hồi đi vào từ cổng T
 ```cisco
 show ip dhcp snooping
 ```
+
 ![DHCP Snooping Status](images/07-dhcp-snooping-status.png)
 
 *Hình 7. Xác minh trạng thái DHCP Snooping và danh sách cổng Trusted trên Switch.*
+
 Các thông tin cần xác minh:
 - DHCP Snooping đã được kích hoạt.
 - VLAN 1 nằm trong danh sách được bảo vệ.
@@ -168,9 +181,11 @@ show ip
 - Client không còn nhận cấu hình Gateway giả mạo từ Kali Linux.
 - Client tiếp tục nhận cấu hình IP từ DHCP Server hợp lệ.
 - Default Gateway được cấp phát là `192.168.1.1`.
+  
 ![DHCP Snooping Verification](images/08-client-after-defense.png)
 
 *Hình 8. Client tiếp tục nhận cấu hình IP và Default Gateway hợp lệ sau khi triển khai DHCP Snooping.*
+
 ## 4. Kết quả đạt được
 
 | Tiêu chí | Trước DHCP Snooping | Sau DHCP Snooping |
