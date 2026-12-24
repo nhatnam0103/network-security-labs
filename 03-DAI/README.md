@@ -1,258 +1,274 @@
-Dynamic ARP Inspection (DAI) -- Phòng chống tấn công ARP Spoofing
-Loại dự án: Thực hành bảo mật mạng
-Môi trường: PNetLab · Cisco Layer 2 Switch · VPCS · Kali Linux
-Trọng tâm: Layer 2 Security · ARP Spoofing · Static ARP ACL ·
-Dynamic ARP Inspection
+# Dynamic ARP Inspection (DAI) – Phòng chống ARP Spoofing
 
-1. Tổng quan dự án
-Bài thực hành triển khai và kiểm thử tính năng Dynamic ARP Inspection
-(DAI) trên thiết bị chuyển mạch Cisco Layer 2 nhằm phát hiện và ngăn
-chặn tấn công ARP Spoofing trong mạng LAN.
+## 1. Giới thiệu dự án
 
-DAI kiểm tra các gói tin ARP đi vào những cổng được cấu hình ở trạng
-thái untrusted, sau đó đối chiếu thông tin IP--MAC với dữ liệu xác
-thực được cấu hình trên Switch. Trong bài lab này, các máy trạm sử dụng
-địa chỉ IP tĩnh, không nhận IP từ DHCP. Vì vậy, Static ARP Access
-Control List (ARP ACL) được sử dụng để khai báo các cặp địa chỉ
-IP--MAC hợp lệ.
+Dự án triển khai và kiểm thử cơ chế **Dynamic ARP Inspection (DAI)** trên môi trường mô phỏng PNetLab nhằm bảo vệ mạng LAN trước các cuộc tấn công **ARP Spoofing (ARP Poisoning)**.
 
-Mục tiêu kiểm thử:
-- Cho phép lưu lượng ARP hợp lệ giữa các máy trạm đã được cấp quyền.
-- Phát hiện và loại bỏ gói tin ARP Reply giả mạo có ánh xạ IP--MAC
-  không hợp lệ.
-- Quan sát nhật ký Syslog và bộ đếm DAI trên Switch để xác minh hiệu
-  quả hoạt động của cơ chế bảo vệ.
-2. Sơ đồ mạng và quy hoạch địa chỉ
-  
-![Sơ đồ mạng DAI trên PNetLab](images/topology.png)
+Trong bài lab, Kali Linux được sử dụng để mô phỏng máy tấn công, phát các gói ARP Reply giả mạo nhằm đánh lừa máy trạm hợp lệ về ánh xạ địa chỉ IP – MAC. Sau đó, Dynamic ARP Inspection kết hợp với Static ARP Access Control List (ARP ACL) được cấu hình trên Cisco Layer 2 Switch để xác thực và loại bỏ các gói ARP không hợp lệ.
 
-Hình 1. Sơ đồ mạng thực hành Dynamic ARP Inspection trên PNetLab.
+Do môi trường thực hành sử dụng địa chỉ IP tĩnh và không triển khai DHCP Server, Static ARP ACL được sử dụng làm cơ sở xác thực các cặp IP – MAC hợp lệ thay cho DHCP Snooping Binding Database.
 
-Mô hình gồm một Switch Layer 2 kết nối với ba thiết bị đầu cuối, tất cả
-cùng thuộc VLAN 10.
-  Thiết bị    Cổng trên Switch             VLAN Địa chỉ IP           Địa chỉ MAC           Vai trò
-  VPCS\(1\)   Ethernet0/0                    10 192.168.30.10/24   00:50:79:66:68:0d   Máy trạm
-(Et0/0)                                                                    hợp lệ /
-máy nạn
-nhân
+**Mục tiêu chính:**
+- Tìm hiểu cơ chế hoạt động của ARP và Dynamic ARP Inspection.
+- Mô phỏng tấn công ARP Spoofing bằng Kali Linux và công cụ arpspoof.
+- Triển khai Static ARP ACL để khai báo các cặp địa chỉ IP – MAC hợp lệ.
+- Cấu hình DAI trên VLAN 10 để kiểm soát và xác thực các gói ARP.
+- Kiểm tra khả năng phát hiện, ghi nhật ký và ngăn chặn ARP Spoofing.
 
-  VPCS\(2\)   Ethernet0/1                    10 192.168.30.20/24   00:50:79:66:68:0e   Máy trạm
-(Et0/1)                                                                    hợp lệ /
-đích giao
-tiếp
+## 2. Mô hình triển khai
 
-  Kali Linux  Ethernet0/2                    10 Cùng subnet /24    50:c9:9c:00:0f:00   Máy thực
-(Et0/2)                                                                    hiện kiểm
-thử tấn
-công
-Cisco Layer Et0/0--`Et0/2`               10 Layer 2              ---                   Thực thi
-2 Switch                                                                                 DAI và ARP
-ACL
-- VLAN: 10
-- Mạng LAN: 192.168.30.0/24
-- Chính sách DAI: Bật DAI trên VLAN 10; các cổng kết nối thiết bị
-  đầu cuối được sử dụng làm cổng untrusted để kiểm tra gói tin ARP.
-Lưu ý: Địa chỉ MAC và IP trong README là thông tin ghi nhận từ lần
-thực hành. Khi dựng lại mô hình, địa chỉ MAC có thể khác tùy môi
-trường ảo hóa.
+### 2.1. Công nghệ và công cụ
 
-3. Kiểm tra cấu hình ARP ACL và DAI
-3.1. Kiểm tra danh sách ARP Access-List tĩnh
-Do hai máy VPCS sử dụng địa chỉ IP tĩnh, quản trị viên tạo ARP ACL có
-tên vlan10 để khai báo các cặp địa chỉ IP--MAC được phép.
+| Thành phần | Công nghệ |
+|---|---|
+| Network Emulator | PNetLab |
+| Switch | Cisco Layer 2 Switch |
+| Attacker | Kali Linux |
+| Công cụ tấn công | arpspoof |
+| Client | VPCS |
+| Security Mechanism | Dynamic ARP Inspection |
+| Access Control | Static ARP ACL |
 
-Hai quy tắc cho phép được cấu hình như sau:
-permit ip host 192.168.30.10 mac host 0050.7966.680d
-permit ip host 192.168.30.20 mac host 0050.7966.680e
-Sử dụng lệnh sau trên Switch để kiểm tra:
+### 2.2. Sơ đồ mạng
+
+Mô hình gồm một Cisco Layer 2 Switch kết nối với ba thiết bị đầu cuối, tất cả thuộc VLAN 10 và sử dụng chung dải mạng 192.168.30.0/24.
+
+![DAI Network Topology](images/01-topology.png)
+
+*Hình 1. Sơ đồ triển khai Dynamic ARP Inspection trên PNetLab.*
+
+### 2.3. Quy hoạch địa chỉ IP và kết nối
+
+| Thiết bị | Cổng Switch | Địa chỉ IP | Địa chỉ MAC | Vai trò |
+|---|---|---|---|---|
+| VPCS[1] | Ethernet0/0 | 192.168.30.10/24 | 00:50:79:66:68:0d | Client / Victim |
+| VPCS[2] | Ethernet0/1 | 192.168.30.20/24 | 00:50:79:66:68:0e | Legitimate Host |
+| Kali Linux | Ethernet0/2 | Cùng subnet /24 | 50:c9:9c:00:0f:00 | Attacker |
+| Switch | VLAN 10 | Layer 2 | — | Thực thi DAI và ARP ACL |
+
+**Lưu ý:** Các cổng Ethernet0/0, Ethernet0/1 và Ethernet0/2 được duy trì ở trạng thái Untrusted để DAI kiểm tra các gói ARP đi vào từ thiết bị đầu cuối.
+
+## 3. Triển khai và kiểm tra cơ chế Dynamic ARP Inspection
+
+### 3.1. Cấu hình Static ARP ACL
+
+Do các máy trạm sử dụng địa chỉ IP tĩnh và môi trường không có DHCP Server, cần xây dựng ARP ACL để khai báo các cặp địa chỉ IP – MAC hợp lệ.
+
+Tạo ARP Access-List có tên `vlan10` trên Switch:
+
+```cisco
+arp access-list vlan10
+ permit ip host 192.168.30.10 mac host 0050.7966.680d
+ permit ip host 192.168.30.20 mac host 0050.7966.680e
+```
+
+Các quy tắc được khai báo:
+
+| Quy tắc | Địa chỉ IP | Địa chỉ MAC | Chính sách |
+|---|---|---|---|
+| 1 | 192.168.30.10 | 0050.7966.680d | Permit |
+| 2 | 192.168.30.20 | 0050.7966.680e | Permit |
+
+Các gói ARP có cặp IP – MAC không khớp với những quy tắc cho phép sẽ bị từ chối theo cơ chế Implicit Deny của ACL.
+
+**Kiểm tra cấu hình:**
+
+```cisco
 show arp access-list
+```
 
-![Kiểm tra ARP ACL vlan10](images/02-arp-acl.png)
+![ARP Access List](images/02-arp-acl.png)
 
-Hình 2. Danh sách ARP ACL vlan10 với hai cặp IP--MAC hợp lệ.
+*Hình 2. Kiểm tra danh sách ARP Access-List và các cặp IP – MAC hợp lệ trên Switch.*
 
-Phân tích:
-- Quy tắc 1 cho phép IP 192.168.30.10 sử dụng MAC 0050.7966.680d
-  -- VPCS\(1\).
-- Quy tắc 2 cho phép IP 192.168.30.20 sử dụng MAC 0050.7966.680e
-  -- VPCS\(2\).
-- Các gói tin ARP không khớp với quy tắc cho phép sẽ bị từ chối theo
-  cơ chế Implicit Deny của ACL khi ACL được sử dụng để kiểm tra DAI.
-Ví dụ, máy Kali Linux cố gắng giả mạo IP 192.168.30.20 bằng MAC
-50c9.9c00.0f00. Cặp địa chỉ này không khớp với quy tắc thứ hai nên
-không được phép.
-3.2. Kiểm tra trạng thái hoạt động của DAI
-Sử dụng lệnh sau để kiểm tra trạng thái DAI và các bộ đếm lưu lượng ARP:
+### 3.2. Kích hoạt và kiểm tra trạng thái DAI
+
+Kích hoạt Dynamic ARP Inspection trên VLAN 10 và liên kết ARP ACL đã tạo với VLAN tương ứng:
+
+```cisco
+ip arp inspection vlan 10
+ip arp inspection filter vlan10 vlan 10
+```
+
+Cấu hình chính sách ghi nhật ký đối với các gói ARP bị từ chối:
+
+```cisco
+ip arp inspection vlan 10 logging acl-match deny
+```
+
+Kiểm tra trạng thái hoạt động:
+
+```cisco
 show ip arp inspection
+```
 
-![Trạng thái DAI ban đầu](images/03-dai-initial-status.png)
+![DAI Initial Status](images/03-dai-initial-status.png)
 
-Hình 3. Trạng thái hoạt động và thống kê ban đầu của DAI trên VLAN 10.
+*Hình 3. Kiểm tra trạng thái hoạt động ban đầu của Dynamic ARP Inspection trên VLAN 10.*
 
-Kết quả kiểm tra ghi nhận:
-- Configuration: Enabled: DAI đã được bật trên VLAN 10.
-- Operation: Active: DAI đang hoạt động trên VLAN.
-- ACL Match: vlan10: Switch sử dụng ARP ACL vlan10 để xác thực
-  gói tin ARP.
-- ACL Logging: Deny / DHCP Logging: Deny: Cấu hình ghi nhật ký đối
-  với các gói tin bị từ chối.
-- Các bộ đếm Forwarded, Dropped, DHCP Drops, ACL Drops và
-  ACL Permits ban đầu đều bằng 0.
-Điều này cho thấy tại thời điểm kiểm tra ban đầu, chưa có lưu lượng ARP
-nào được ghi nhận qua cơ chế kiểm tra DAI.
-4. Kiểm thử kết nối hợp lệ giữa các máy trạm
-Trước khi mô phỏng tấn công, tiến hành kiểm tra kết nối giữa hai máy
-VPCS để xác minh DAI không làm gián đoạn lưu lượng ARP hợp lệ.
+**Các thông tin cần xác minh:**
 
-Thông tin VPCS\(1\):
-- Địa chỉ IP: 192.168.30.10/24
-- Địa chỉ MAC: 00:50:79:66:68:0d
-Hai thông tin trên khớp với quy tắc thứ nhất trong ARP ACL vlan10.
+- **Configuration: Enabled:** DAI đã được kích hoạt trên VLAN 10.
+- **Operation: Active:** Cơ chế kiểm tra đang hoạt động.
+- **ACL Match: vlan10:** Switch sử dụng ARP ACL `vlan10` để xác thực các gói ARP.
+- **ACL Logging: Deny:** Ghi nhật ký đối với các gói ARP bị từ chối.
+- **Forwarded / Dropped:** Các bộ đếm ban đầu bằng 0 trước khi tiến hành kiểm thử.
 
-Từ VPCS\(1\), thực hiện ping đến VPCS\(2\):
+### 3.3. Kiểm tra kết nối hợp lệ giữa các máy trạm
+
+Trước khi mô phỏng tấn công, tiến hành xác minh cấu hình IP và MAC trên VPCS[1], sau đó kiểm tra kết nối đến VPCS[2].
+
+Thông tin cấu hình VPCS[1]:
+
+- IP Address: `192.168.30.10/24`
+- MAC Address: `00:50:79:66:68:0d`
+
+Thực hiện kiểm tra kết nối:
+
+```bash
+show ip
 ping 192.168.30.20
+```
 
-![Kiểm tra ping giữa hai máy trạm hợp lệ](images/04-legitimate-ping.png)
+![Legitimate Connectivity Test](images/04-legitimate-connectivity.png)
 
-Hình 4. Kết quả ping thành công từ VPCS\(1\) đến VPCS\(2\).
+*Hình 4. Kiểm tra cấu hình IP/MAC và kết quả ping thành công giữa hai máy trạm hợp lệ.*
 
-Kết quả: Cả 03 gói tin ICMP Echo Request đều nhận được phản hồi.
-Thời gian phản hồi ghi nhận trong lần thực hành nằm trong khoảng
-0.443 ms đến 7.471 ms.
+**Kết quả:**
 
-Điều này chứng minh các gói tin ARP có cặp IP--MAC hợp lệ được DAI cho
-phép chuyển tiếp, giúp hai máy trạm giao tiếp bình thường.
-5. Mô phỏng tấn công ARP Spoofing
-5.1. Thực hiện kiểm thử từ Kali Linux
-Kali Linux được kết nối với cổng Et0/2 của Switch. Sử dụng công cụ
-arpspoof để tạo các gói tin ARP Reply giả mạo, gửi đến VPCS\(1\) và
-tuyên bố rằng IP 192.168.30.20 thuộc về địa chỉ MAC của máy Kali
-Linux.
+- VPCS[1] có thông tin IP – MAC khớp với quy tắc đầu tiên trong ARP ACL.
+- VPCS[2] có thông tin IP – MAC khớp với quy tắc thứ hai.
+- Cả 03 gói tin ICMP Echo Request đều nhận được phản hồi.
+- Quá trình phân giải địa chỉ ARP giữa hai máy trạm diễn ra bình thường.
 
-Lệnh được thực hiện trên Kali Linux:
+### 3.4. Mô phỏng tấn công ARP Spoofing
+
+Sử dụng Kali Linux kết nối tại cổng Ethernet0/2 để mô phỏng máy tấn công.
+
+Kẻ tấn công sử dụng công cụ `arpspoof` để giả mạo địa chỉ IP của VPCS[2] (`192.168.30.20`) bằng địa chỉ MAC của chính máy Kali Linux.
+
+**Lệnh thực hiện trên Kali Linux:**
+
+```bash
 sudo arpspoof -i eth0 -t 192.168.30.10 192.168.30.20
-Thông tin giả mạo trong gói tin ARP:
+```
 
-  Trường thông tin            Giá trị
-  IP nguồn được giả mạo       192.168.30.20
-MAC nguồn của kẻ tấn công   50:c9:9c:00:0f:00
-IP đích                     192.168.30.10
-MAC đích của máy nạn nhân   00:50:79:66:68:0d
+Trong đó:
 
-![Kali Linux thực hiện ARP Spoofing](images/05-arpspoof-kali.png)
+- `-i eth0`: Chỉ định card mạng thực hiện tấn công.
+- `-t 192.168.30.10`: Xác định máy nạn nhân.
+- `192.168.30.20`: Địa chỉ IP của thiết bị bị giả mạo.
+- MAC nguồn của gói ARP Reply: `50:c9:9c:00:0f:00`.
 
-Hình 5. Kali Linux phát các gói tin ARP Reply giả mạo.
+![ARP Spoofing Attack](images/05-arpspoof-attack.png)
 
-5.2. DAI phát hiện và ngăn chặn gói tin giả mạo
-Khi gói tin ARP giả mạo đi vào Switch thông qua cổng Et0/2, DAI kiểm
-tra thông tin IP--MAC với ARP ACL vlan10.
+*Hình 5. Kali Linux sử dụng arpspoof phát liên tục các gói ARP Reply giả mạo.*
 
-Thông tin trong gói tin giả mạo:
-- IP nguồn: 192.168.30.20
-- MAC nguồn: 50c9.9c00.0f00
-Trong khi đó, ARP ACL quy định IP 192.168.30.20 chỉ được phép sử dụng
-MAC 0050.7966.680e.
+### 3.5. Phát hiện và ngăn chặn tấn công bằng DAI
 
-Do không khớp với quy tắc đã khai báo, gói tin ARP bị Switch loại bỏ và
-hệ thống ghi nhận cảnh báo Syslog.
+Khi các gói ARP Reply giả mạo từ Kali Linux đi vào cổng Ethernet0/2, Dynamic ARP Inspection tiến hành kiểm tra thông tin IP – MAC dựa trên ARP ACL đã cấu hình.
 
-![Syslog cảnh báo DAI chặn ARP giả mạo](images/06-dai-syslog-deny.png)
+Thông tin gói tin giả mạo:
 
-Hình 6. Nhật ký Syslog ghi nhận gói tin ARP không hợp lệ đi vào cổng
-Et0/2, VLAN 10.
+| Thuộc tính | Giá trị |
+|---|---|
+| IP nguồn giả mạo | 192.168.30.20 |
+| MAC nguồn thực tế | 50:c9:9c:00:0f:00 |
+| IP đích | 192.168.30.10 |
+| MAC đích | 00:50:79:66:68:0d |
+| Cổng nhận gói tin | Ethernet0/2 |
+| VLAN | 10 |
 
-Thông điệp cảnh báo ghi nhận:
+Do địa chỉ MAC nguồn không khớp với địa chỉ MAC hợp lệ được khai báo cho IP `192.168.30.20`, Switch xác định gói ARP không hợp lệ và loại bỏ gói tin.
+
+**Kiểm tra nhật ký trên Switch:**
+
+![DAI Syslog Alert](images/06-dai-syslog-alert.png)
+
+*Hình 6. Switch ghi nhận cảnh báo khi phát hiện và chặn gói ARP Reply giả mạo từ Kali Linux.*
+
+Thông điệp cảnh báo:
+
+```text
 %SW_DAI-4-DHCP_SNOOPING_DENY:
 1 Invalid ARPs (Res) on Et0/2, vlan 10.
-Ý nghĩa:
-- Invalid ARPs (Res): Phát hiện gói tin ARP Response không hợp lệ.
-- Et0/2: Cổng Switch nhận gói tin vi phạm.
-- vlan 10: VLAN xảy ra vi phạm.
-- Thông tin địa chỉ IP và MAC trong log giúp xác định nguồn gửi, đích
-  nhận và nội dung ánh xạ giả mạo.
-5.3. Đối chiếu thống kê DAI sau khi kiểm thử
-Sau khi thực hiện mô phỏng tấn công, sử dụng lại lệnh:
+```
+
+**Phân tích kết quả:**
+
+- `Invalid ARPs (Res)`: Phát hiện gói ARP Response không hợp lệ.
+- `Et0/2`: Xác định cổng Switch tiếp nhận gói tin giả mạo.
+- `vlan 10`: Xác định VLAN xảy ra vi phạm.
+- `50c9.9c00.0f00 / 192.168.30.20`: Cặp MAC – IP giả mạo từ Kali Linux.
+- `0050.7966.680d / 192.168.30.10`: Thông tin MAC – IP của máy nạn nhân.
+
+Nhật ký cho thấy DAI đã phát hiện sự không khớp giữa địa chỉ IP và MAC, đồng thời loại bỏ các gói ARP vi phạm trước khi chúng được chuyển tiếp vào mạng.
+
+### 3.6. Đối chiếu thống kê DAI sau kiểm thử
+
+Sau khi thực hiện tấn công, sử dụng lệnh sau để kiểm tra lại các bộ đếm xử lý ARP:
+
+```cisco
 show ip arp inspection
+```
 
-![Thống kê DAI sau khi ngăn chặn tấn công](images/07-dai-final-statistics.png)
+![DAI Final Statistics](images/07-dai-final-statistics.png)
 
-Hình 7. Các bộ đếm DAI sau quá trình kiểm thử ARP Spoofing.
+*Hình 7. Thống kê các gói ARP được chuyển tiếp và bị loại bỏ sau quá trình kiểm thử.*
 
-Kết quả đối chiếu:
-  Chỉ số thống kê       Trước kiểm thử         Sau kiểm thử Ý nghĩa
-trên VLAN 10                                              
-  Forwarded                          0                7 Số gói tin ARP
-được chuyển
-tiếp
+**So sánh kết quả trước và sau kiểm thử:**
 
-  ACL Permits                        0                7 Số gói tin khớp
-với ARP ACL
+| Chỉ số | Trước kiểm thử | Sau kiểm thử | Ý nghĩa |
+|---|---:|---:|---|
+| Forwarded | 0 | 7 | Gói ARP hợp lệ được chuyển tiếp |
+| ACL Permits | 0 | 7 | Gói ARP khớp với ARP ACL |
+| Dropped | 0 | 26 | Gói ARP bị loại bỏ |
+| DHCP Drops | 0 | 26 | Bộ đếm được IOS hiển thị trong nhóm này |
+| ACL Drops | 0 | 0 | Bộ đếm ACL Drops |
 
-  Dropped                            0               26 Tổng số gói tin
-bị loại bỏ
+**Phân tích kết quả:**
 
-  DHCP Drops                         0               26 Số gói tin được
-ghi nhận tại bộ
-đếm này
-ACL Drops                          0                0 Số gói tin được
-ghi nhận tại bộ
-đếm ACL Drops
-Phân tích kết quả:
-- Switch đã chuyển tiếp 07 gói tin ARP hợp lệ.
-- Có 07 gói tin khớp với các quy tắc trong ARP ACL vlan10.
-- Có 26 gói tin bị loại bỏ trong quá trình kiểm tra.
-- Nhật ký Syslog xác nhận Switch phát hiện các gói tin ARP Response
-  không hợp lệ từ cổng Et0/2.
-Lưu ý kỹ thuật: Tên và cách thống kê các bộ đếm DAI có thể khác
-nhau tùy nền tảng Cisco và phiên bản phần mềm. Không nên hiểu
-DHCP Drops = 26 là có 26 gói DHCP bị chặn. Cần đối chiếu bộ đếm với
-Syslog và cấu hình ARP ACL để xác định chính xác ngữ cảnh kiểm tra.
+- 07 gói ARP hợp lệ được Switch cho phép chuyển tiếp.
+- 07 gói ARP khớp với các quy tắc trong ARP ACL.
+- 26 gói ARP không hợp lệ bị loại bỏ trong quá trình kiểm thử.
+- Switch ghi nhận và hiển thị cảnh báo liên quan đến các gói ARP giả mạo.
 
-6. Tổng kết kết quả thực hành
-  Trường hợp kiểm thử     Kết quả mong đợi        Kết quả ghi nhận
-  Kiểm tra ARP ACL        Có hai cặp IP--MAC hợp  Đạt
-lệ                      
+Các kết quả trên chứng minh cơ chế DAI kết hợp với Static ARP ACL hoạt động theo đúng chính sách bảo mật đã thiết lập trong môi trường lab.
 
-  Kiểm tra trạng thái DAI DAI Enabled và Active   Đạt
-trên VLAN 10            
+## 4. Tổng kết kết quả triển khai
 
-  Ping giữa hai máy hợp   Kết nối thành công      Nhận đủ 3/3 phản hồi
-lệ                                              
+| Tiêu chí kiểm thử | Kết quả |
+|---|---|
+| Khai báo IP – MAC hợp lệ bằng ARP ACL | Thành công |
+| Kích hoạt DAI trên VLAN 10 | Thành công |
+| Kiểm tra kết nối giữa hai máy trạm hợp lệ | Thành công |
+| Mô phỏng ARP Spoofing bằng Kali Linux | Thành công |
+| Phát hiện gói ARP giả mạo | Thành công |
+| Ghi nhận cảnh báo Syslog trên Switch | Thành công |
+| Ngăn chặn gói ARP không hợp lệ | Thành công |
+| Xác minh bộ đếm DAI sau kiểm thử | Thành công |
 
-  Mô phỏng ARP Spoofing   Phát hiện và chặn gói   Có Syslog cảnh báo
-tin giả mạo             
-Kiểm tra bộ đếm DAI     Ghi nhận lưu lượng được 7 Forwarded, 26 Dropped
-phép và bị loại bỏ
-Kết luận
-Qua quá trình triển khai và kiểm thử trên PNetLab, cơ chế Dynamic ARP
-Inspection (DAI) kết hợp với Static ARP ACL đã hoạt động đúng theo
-mục tiêu của bài thực hành.
+## 5. Kiến thức và kỹ năng đạt được
 
-Switch cho phép các gói tin ARP hợp lệ giữa hai máy trạm VPCS, đồng thời
-phát hiện và loại bỏ các gói tin ARP Reply giả mạo được tạo từ Kali
-Linux. Nhật ký Syslog và các bộ đếm DAI cung cấp bằng chứng để quản trị
-viên theo dõi, phân tích và xác minh hoạt động ngăn chặn.
+- **Networking:** ARP Protocol, IP Addressing, MAC Address, VLAN, Layer 2 Switching.
+- **Network Security:** Dynamic ARP Inspection, Static ARP ACL, ARP Spoofing Prevention.
+- **Attack Simulation:** Sử dụng Kali Linux và arpspoof để mô phỏng tấn công ARP Poisoning.
+- **Security Monitoring:** Phân tích Syslog, nhận diện cảnh báo bảo mật và theo dõi các bộ đếm DAI.
+- **Security Validation:** Kiểm thử kết nối hợp lệ, mô phỏng tấn công và xác minh hiệu quả biện pháp phòng thủ.
+- **Tools:** PNetLab, Cisco IOS, Kali Linux, arpspoof, VPCS.
 
-Bài thực hành giúp củng cố kiến thức về bảo mật Layer 2, kiểm soát ánh
-xạ IP--MAC, mô phỏng tấn công mạng và giám sát sự kiện bảo mật trên
-thiết bị chuyển mạch Cisco.
-7. Kiến thức và kỹ năng thực hành
-- Cấu hình và kiểm tra VLAN trên Cisco Layer 2 Switch.
-- Triển khai Dynamic ARP Inspection (DAI).
-- Xây dựng Static ARP Access Control List (ARP ACL).
-- Tìm hiểu cơ chế xác thực cặp địa chỉ IP--MAC.
-- Mô phỏng ARP Spoofing bằng Kali Linux và công cụ arpspoof.
-- Phân tích nhật ký Syslog và bộ đếm bảo mật trên Switch.
-- Kiểm tra kết nối, phân tích lưu lượng và xác minh hiệu quả của biện
-  pháp phòng thủ.
-- Xây dựng và kiểm thử mô hình mạng trên PNetLab.
-8. Công cụ sử dụng
-  Công cụ / Thiết bị     Mục đích
-  PNetLab                Xây dựng và mô phỏng topology mạng
-Cisco Layer 2 Switch   Cấu hình VLAN, ARP ACL và DAI
-VPCS                   Kiểm tra kết nối giữa các máy trạm
-Kali Linux             Mô phỏng lưu lượng ARP Spoofing
-arpspoof             Tạo gói tin ARP Reply giả mạo
-Cisco IOS CLI          Cấu hình, kiểm tra trạng thái và thống kê DAI
-Chủ đề: Network Security · Layer 2 Security · ARP Spoofing
-Prevention · Cisco Switching
+## 6. Kết luận
+
+Thông qua quá trình thực hành trên PNetLab, Dynamic ARP Inspection kết hợp với Static ARP ACL đã được triển khai và kiểm thử thành công nhằm bảo vệ mạng LAN trước các cuộc tấn công ARP Spoofing.
+
+Trong môi trường Non-DHCP, việc sử dụng ARP ACL cho phép quản trị viên chủ động khai báo các cặp địa chỉ IP – MAC hợp lệ. Switch sử dụng các quy tắc này để xác thực gói ARP, phát hiện những thông tin giả mạo và loại bỏ lưu lượng vi phạm.
+
+Kết quả thực nghiệm ghi nhận 07 gói ARP hợp lệ được chuyển tiếp và 26 gói ARP không hợp lệ bị loại bỏ, đồng thời Switch phát sinh nhật ký cảnh báo tương ứng.
+
+Bài lab giúp củng cố kiến thức về bảo mật Layer 2, kỹ thuật mô phỏng tấn công mạng và quy trình triển khai, kiểm thử, xác minh các cơ chế phòng thủ trong hạ tầng mạng.
+
+---
+
+**Project Category:** Network Security / Layer 2 Security  
+**Environment:** PNetLab  
+**Implementation:** Individual Lab Project
