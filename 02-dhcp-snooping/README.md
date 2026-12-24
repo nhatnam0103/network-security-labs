@@ -28,6 +28,7 @@ Trong bài lab, một máy Kali Linux được sử dụng để giả lập DHC
 ### Sơ đồ mạng
 
 ![Network_Topology](images/01-topology.png)
+
 *Hình 1. Mô hình triển khai DHCP Snooping trên PNETLab.*
 
 ### Thông tin địa chỉ IP
@@ -58,6 +59,7 @@ ip dhcp pool LAN_User
  dns-server 1.1.1.1
 ```
 ![DHCP Server Configuration](images/02-dhcp-server-config.png)
+
 *Hình 2. Cấu hình DHCP Pool trên Cisco C7200 Router.*
 Kiểm tra trên VPCS:
 
@@ -68,6 +70,7 @@ show ip
 
 **Kết quả:** Client nhận địa chỉ IP hợp lệ từ DHCP Server, với Default Gateway là `192.168.1.1`.
 ![Initial DHCP Assignment](images/03-client-before-attack.png)
+
 *Hình 3. Client nhận địa chỉ IP từ DHCP Server hợp lệ trước khi mô phỏng tấn công.*
 ### Giai đoạn 2: Mô phỏng tấn công Rogue DHCP Server
 
