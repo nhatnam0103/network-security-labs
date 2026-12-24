@@ -9,7 +9,9 @@ trung vào:
   thái err-disabled.
 - Khôi phục cổng sau khi xử lý thiết bị vi phạm.
 2. Mô hình thực hành (Topology)
+  
 ![Topology](images/topology.png)
+
 Thông tin thiết bị và kết nối
   Thành phần                Thông tin
   Switch port               Ethernet 0/0
@@ -27,7 +29,9 @@ lần thực hành này. Khi dựng lại topology, địa chỉ MAC có thể k
 Máy VPCS\(1\) được kết nối vào cổng Ethernet 0/0, thuộc VLAN 10. Máy
 sử dụng địa chỉ IP 192.168.30.10/24 và thực hiện ping đến gateway
 192.168.30.1 thành công.
+   
 ![PING](images/01-ping-ok.png)
+
 Kết quả ping cho thấy kết nối mạng ban đầu hoạt động bình thường trước
 khi kiểm tra cơ chế Port Security.
 3.2. Học địa chỉ Sticky MAC
@@ -49,7 +53,9 @@ VLAN                   10
 
 Địa chỉ 0050.7966.680d được Switch lưu dưới dạng SecureSticky và gắn
 với cổng Et0/0.
+
 ![STICKY_MAC](images/02-sticky-mac.png)
+
 3.3. Thử kết nối bằng thiết bị không được phép
 Ngắt VPCS\(1\), sau đó kết nối VPC1 vào cùng cổng Et0/0.
 
@@ -64,7 +70,9 @@ Sticky MAC đã lưu                         0050.7966.680d
 Do cổng chỉ cho phép tối đa một địa chỉ MAC và đã học địa chỉ
 0050.7966.680d, địa chỉ MAC mới không được phép sử dụng cổng này. Kết
 quả ping đến gateway 192.168.30.1 thất bại.
+
 ![PING](images/03-ping-fail.png)
+
 3.4. Kiểm tra trạng thái Err-Disabled
 Sau khi phát hiện vi phạm, Switch đưa cổng Et0/0 vào trạng thái
 err-disabled do cấu hình violation mode là shutdown.
@@ -79,7 +87,9 @@ Kết quả ghi nhận:
 Port Security status           Secure-shutdown
 Security Violation Count       1
 Last Source Address ghi nhận   1afe.8e57.c511:10
+
 ![ERR_DISABLED](images/04-err-disabled.png)
+
 Kết luận: Port Security đã phát hiện lưu lượng đến từ địa chỉ MAC
 không nằm trong danh sách Secure MAC. Với chế độ shutdown, Switch vô
 hiệu hóa cổng và tăng bộ đếm vi phạm.
