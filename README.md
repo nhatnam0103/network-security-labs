@@ -151,7 +151,7 @@ network-security-labs/
 │   ├── README.md
 │   └── images/
 │
-└── 03-dai/
+└── 03-DAI/
     ├── README.md
     └── images/
 ```
